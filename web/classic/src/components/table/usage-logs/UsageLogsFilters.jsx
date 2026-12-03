@@ -105,6 +105,14 @@ const LogsFilters = ({
           {isAdminUser && (
             <>
               <Form.Input
+                field='ip'
+                prefix={<IconSearch />}
+                placeholder={t('IP')}
+                showClear
+                pure
+                size='small'
+              />
+              <Form.Input
                 field='channel'
                 prefix={<IconSearch />}
                 placeholder={t('渠道 ID')}
