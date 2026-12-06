@@ -67,6 +67,8 @@ export const useTaskLogsData = () => {
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalContent, setModalContent] = useState('');
+  const [isTaskDetailOpen, setIsTaskDetailOpen] = useState(false);
+  const [taskDetail, setTaskDetail] = useState(null);
 
   // 新增：视频预览弹窗状态
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
@@ -292,6 +294,16 @@ export const useTaskLogsData = () => {
     setIsModalOpen(true);
   };
 
+  const openTaskDetail = (task) => {
+    setTaskDetail(task);
+    setIsTaskDetailOpen(true);
+  };
+
+  const closeTaskDetail = () => {
+    setIsTaskDetailOpen(false);
+    setTaskDetail(null);
+  };
+
   // 新增：打开视频预览弹窗
   const openVideoModal = (url) => {
     setVideoUrl(url);
@@ -339,6 +351,10 @@ export const useTaskLogsData = () => {
     isModalOpen,
     setIsModalOpen,
     modalContent,
+    isTaskDetailOpen,
+    taskDetail,
+    openTaskDetail,
+    closeTaskDetail,
 
     // 新增：视频弹窗状态
     isVideoModalOpen,

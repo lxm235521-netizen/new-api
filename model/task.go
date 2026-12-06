@@ -64,7 +64,9 @@ type Task struct {
 	Properties Properties            `json:"properties" gorm:"type:json"`
 	// 提交参数快照（单独一列，见 TaskRequestSnapshot 的说明）
 	RequestSnapshot TaskRequestSnapshot `json:"-" gorm:"column:request_snapshot;type:json"`
-	Username        string              `json:"username,omitempty" gorm:"-"`
+	// 新任务保存的脱敏 curl，用于任务详情「用户原始请求」tab；旧任务为空。
+	RequestCurl string `json:"request_curl,omitempty" gorm:"column:request_curl;type:text"`
+	Username    string `json:"username,omitempty" gorm:"-"`
 	// 禁止返回给用户，内部可能包含key等隐私信息
 	PrivateData TaskPrivateData `json:"-" gorm:"column:private_data;type:json"`
 	Data        json.RawMessage `json:"data" gorm:"type:json"`

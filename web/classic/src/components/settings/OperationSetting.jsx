@@ -25,6 +25,7 @@ import SettingsSidebarModulesAdmin from '../../pages/Setting/Operation/SettingsS
 import SettingsSensitiveWords from '../../pages/Setting/Operation/SettingsSensitiveWords';
 import SettingsVideoFilter from '../../pages/Setting/Operation/SettingsVideoFilter';
 import SettingsTaskPerCallBilling from '../../pages/Setting/Operation/SettingsTaskPerCallBilling';
+import SettingsTaskValidation from '../../pages/Setting/Operation/SettingsTaskValidation';
 import SettingsLog from '../../pages/Setting/Operation/SettingsLog';
 import SettingsMonitoring from '../../pages/Setting/Operation/SettingsMonitoring';
 import SettingsCreditLimit from '../../pages/Setting/Operation/SettingsCreditLimit';
@@ -68,6 +69,9 @@ const OperationSetting = () => {
 
     /* 任务按次计费设置 */
     'task_per_call_billing_setting.model_names': '[]',
+
+    /* 任务参数强校验 */
+    'task_validation_setting.rules': '[]',
 
     /* 日志设置 */
     LogConsumeEnabled: false,
@@ -153,6 +157,10 @@ const OperationSetting = () => {
         {/* 任务按次计费设置 */}
         <Card style={{ marginTop: '10px' }}>
           <SettingsTaskPerCallBilling options={inputs} refresh={onRefresh} />
+        </Card>
+        {/* 任务参数强校验 */}
+        <Card style={{ marginTop: '10px' }}>
+          <SettingsTaskValidation options={inputs} refresh={onRefresh} />
         </Card>
 
         {/* 日志设置 */}

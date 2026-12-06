@@ -238,6 +238,7 @@ export const getTaskLogsColumns = ({
   COLUMN_KEYS,
   copyText,
   openContentModal,
+  openTaskDetail,
   isAdminUser,
   openVideoModal,
   openAudioModal,
@@ -334,7 +335,7 @@ export const getTaskLogsColumns = ({
           <Typography.Text
             ellipsis={{ showTooltip: true }}
             onClick={() => {
-              openContentModal(JSON.stringify(record, null, 2));
+              openTaskDetail(record);
             }}
           >
             <div>{text}</div>

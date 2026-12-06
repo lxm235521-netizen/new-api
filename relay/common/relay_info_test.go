@@ -3,9 +3,24 @@ package common
 import (
 	"testing"
 
+	apicommon "github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/types"
 	"github.com/stretchr/testify/require"
 )
+
+func TestTaskSubmitReqParsesNumericSeconds(t *testing.T) {
+	var req TaskSubmitReq
+	err := apicommon.Unmarshal([]byte(`{"model":"m","seconds":10,"resolution":"768p"}`), &req)
+	require.NoError(t, err)
+	require.Equal(t, "10", req.Seconds)
+}
+
+func TestTaskSubmitReqParsesStringSeconds(t *testing.T) {
+	var req TaskSubmitReq
+	err := apicommon.Unmarshal([]byte(`{"model":"m","seconds":"10"}`), &req)
+	require.NoError(t, err)
+	require.Equal(t, "10", req.Seconds)
+}
 
 func TestRelayInfoGetFinalRequestRelayFormatPrefersExplicitFinal(t *testing.T) {
 	info := &RelayInfo{

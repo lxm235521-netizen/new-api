@@ -32,10 +32,11 @@ type TaskSubmitResult struct {
 	Quota          int
 	// Completed 表示上游同步返回了最终结果（图片生成）：控制器直接把任务落成终态，
 	// 不再进轮询。Failed + FailReason 说明这次同步调用是失败的（要退款并留下失败记录）。
-	Completed  bool
-	Failed     bool
-	FailReason string
-	ResultURL  string
+	Completed   bool
+	Failed      bool
+	FailReason  string
+	ResultURL   string
+	RequestCurl string
 	//PerCallPrice   types.PriceData
 }
 
@@ -193,11 +194,21 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	//     因此 base64 参考图导致的大请求体也能正确映射上游模型。
 	resolveTaskModelOverride(c, info)
 
+	// 2.65 严格参数校验：只对配置了规则的模型/渠道生效，校验失败直接拒绝，
+	//      不扣费、不重试渠道。必须在计费和构建上游请求之前执行。
+	if err := service.ValidateTaskRequestParameters(c, info, modelName); err != nil {
+		return nil, service.TaskErrorWrapperLocal(err, "invalid_task_parameters", http.StatusBadRequest)
+	}
+
 	// 2.7 按输入视频时长计费：服务端探测 videos 的真实时长并覆盖客户端
 	//     传入的 seconds/duration，避免客户端少报时长。必须在价格计算前执行。
 	if err := service.ApplyInputVideoDurationBilling(c, info, modelName); err != nil {
 		return nil, service.TaskErrorWrapperLocal(err, "input_video_duration_failed", http.StatusBadRequest)
 	}
+
+	// 2.8 保存脱敏后的客户端原始请求，供任务详情「用户原始请求」tab 展示。
+	//     只影响新任务；读取后会把 body 复位，不影响后续上游请求构建。
+	requestCurl := service.BuildTaskRequestCurl(c)
 
 	// 3. 预生成公开 task ID（仅首次）。
 	// 异步图片这类场景会在回执里先把 ID 给客户端，这里沿用同一个，保证前后一致。
@@ -299,6 +310,7 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		TaskData:       taskData,
 		Platform:       platform,
 		Quota:          finalQuota,
+		RequestCurl:    requestCurl,
 	}
 
 	// 同步上游（图片生成）：提交即拿到最终结果，控制器直接落终态
@@ -637,25 +649,26 @@ func TaskModel2Dto(task *model.Task) *dto.TaskDto {
 	}
 
 	return &dto.TaskDto{
-		ID:         task.ID,
-		CreatedAt:  task.CreatedAt,
-		UpdatedAt:  task.UpdatedAt,
-		TaskID:     task.TaskID,
-		Platform:   string(task.Platform),
-		UserId:     task.UserId,
-		Group:      task.Group,
-		ChannelId:  task.ChannelId,
-		Quota:      task.Quota,
-		Action:     task.Action,
-		Status:     string(task.Status),
-		FailReason: task.FailReason,
-		ResultURL:  resultURL,
-		SubmitTime: task.SubmitTime,
-		StartTime:  task.StartTime,
-		FinishTime: task.FinishTime,
-		Progress:   task.Progress,
-		Properties: properties,
-		Username:   task.Username,
-		Data:       data,
+		ID:          task.ID,
+		CreatedAt:   task.CreatedAt,
+		UpdatedAt:   task.UpdatedAt,
+		TaskID:      task.TaskID,
+		Platform:    string(task.Platform),
+		UserId:      task.UserId,
+		Group:       task.Group,
+		ChannelId:   task.ChannelId,
+		Quota:       task.Quota,
+		Action:      task.Action,
+		Status:      string(task.Status),
+		FailReason:  task.FailReason,
+		ResultURL:   resultURL,
+		SubmitTime:  task.SubmitTime,
+		StartTime:   task.StartTime,
+		FinishTime:  task.FinishTime,
+		Progress:    task.Progress,
+		Properties:  properties,
+		Username:    task.Username,
+		RequestCurl: task.RequestCurl,
+		Data:        data,
 	}
 }

@@ -601,6 +601,8 @@ func handleConfigUpdate(key, value string) bool {
 		operation_setting.RebuildTaskPerCallBillingIndex()
 	} else if configName == "workbench_setting" {
 		operation_setting.NormalizeWorkbenchSetting()
+	} else if configName == "task_validation_setting" {
+		operation_setting.NormalizeTaskValidationSetting()
 	} else if configName == "billing_setting" {
 		InvalidatePricingCache()
 		ratio_setting.InvalidateExposedDataCache()

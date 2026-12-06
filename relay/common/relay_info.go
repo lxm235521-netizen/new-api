@@ -719,6 +719,7 @@ func (t *TaskSubmitReq) UnmarshalJSON(data []byte) error {
 	aux := &struct {
 		Metadata json.RawMessage `json:"metadata,omitempty"`
 		Duration json.RawMessage `json:"duration,omitempty"`
+		Seconds  json.RawMessage `json:"seconds,omitempty"`
 		*Alias
 	}{
 		Alias: (*Alias)(t),
@@ -726,6 +727,10 @@ func (t *TaskSubmitReq) UnmarshalJSON(data []byte) error {
 
 	if err := common.Unmarshal(data, &aux); err != nil {
 		return err
+	}
+
+	if len(aux.Seconds) > 0 {
+		t.Seconds = parseTaskSecondsValue(aux.Seconds)
 	}
 
 	if len(aux.Duration) > 0 {
@@ -760,6 +765,30 @@ func (t *TaskSubmitReq) UnmarshalJSON(data []byte) error {
 
 	return nil
 }
+
+// parseTaskSecondsValue accepts both the documented string form ("10") and the
+// numeric form (10) used by some clients. Invalid values are left empty so the
+// strict validator can return a precise Chinese error.
+func parseTaskSecondsValue(raw json.RawMessage) string {
+	var value interface{}
+	if err := common.Unmarshal(raw, &value); err != nil {
+		return ""
+	}
+	switch typed := value.(type) {
+	case string:
+		return strings.TrimSpace(typed)
+	case float64:
+		if typed == float64(int64(typed)) {
+			return strconv.FormatInt(int64(typed), 10)
+		}
+		return strconv.FormatFloat(typed, 'f', -1, 64)
+	case json.Number:
+		return typed.String()
+	default:
+		return ""
+	}
+}
+
 func (t *TaskSubmitReq) UnmarshalMetadata(v any) error {
 	metadata := t.Metadata
 	if metadata != nil {

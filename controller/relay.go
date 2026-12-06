@@ -605,6 +605,7 @@ func RelayTask(c *gin.Context) {
 		}
 		task.Quota = result.Quota
 		task.Data = result.TaskData
+		task.RequestCurl = result.RequestCurl
 		task.Action = relayInfo.Action
 		// 同步上游（图片生成）：提交时就有最终结果，直接落成终态，不进轮询
 		if result.Completed {
