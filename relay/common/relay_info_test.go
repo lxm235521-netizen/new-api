@@ -22,6 +22,17 @@ func TestTaskSubmitReqParsesStringSeconds(t *testing.T) {
 	require.Equal(t, "10", req.Seconds)
 }
 
+func TestTaskSubmitReqTracksEmptyPromptAndArrayType(t *testing.T) {
+	var req TaskSubmitReq
+	err := apicommon.Unmarshal([]byte(`{"model":"m","prompt":""}`), &req)
+	require.NoError(t, err)
+	require.True(t, req.HasPrompt())
+
+	err = apicommon.Unmarshal([]byte(`{"model":"m","images":"not-an-array"}`), &req)
+	require.ErrorContains(t, err, "images")
+	require.ErrorContains(t, err, "字符串数组")
+}
+
 func TestRelayInfoGetFinalRequestRelayFormatPrefersExplicitFinal(t *testing.T) {
 	info := &RelayInfo{
 		RelayFormat:             types.RelayFormatOpenAI,

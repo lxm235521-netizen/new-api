@@ -21,12 +21,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AutoComplete,
   Button,
-  Col,
-  Input,
   Modal,
   Radio,
   RadioGroup,
-  Row,
   Select,
   Space,
   Switch,
@@ -38,10 +35,14 @@ import { useTranslation } from 'react-i18next';
 import { API, showError, showSuccess } from '../../../helpers';
 
 const KEY = 'task_validation_setting.rules';
-const DEFAULT_REQUIRED = ['seconds', 'resolution', 'prompt', 'aspect_ratio'];
-const DEFAULT_RESOLUTIONS = ['480p', '720p', '768p', '1080p', '2k', '4k'];
-const DEFAULT_ASPECT_RATIOS = ['16:9', '9:16'];
-const DEFAULT_SECONDS = { mode: 'range', min: 5, max: 15 };
+const REQUIRED_FIELDS = [
+  'model',
+  'seconds',
+  'resolution',
+  'prompt',
+  'aspect_ratio',
+];
+const RESOLUTIONS = ['480p', '720p', '768p', '1080p', '2k', '4k'];
 
 const { Text } = Typography;
 
@@ -51,10 +52,6 @@ const emptyDraft = () => ({
   channels: [],
   model: '',
   enabled: true,
-  useDefaults: true,
-  secondsText: '5-15',
-  resolutionsText: DEFAULT_RESOLUTIONS.join(','),
-  aspectRatiosText: DEFAULT_ASPECT_RATIOS.join(','),
 });
 
 const parseRules = (raw) => {
@@ -68,50 +65,13 @@ const parseRules = (raw) => {
   }
 };
 
-const parseCommaList = (value) =>
-  String(value || '')
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean);
-
-const parseSeconds = (value) => {
-  const text = String(value || '').trim();
-  if (!text) return { ...DEFAULT_SECONDS };
-  if (text.includes('-')) {
-    const [min, max] = text.split('-').map((item) => Number(item.trim()));
-    return { mode: 'range', min: min || 5, max: max || 15 };
-  }
-  const values = parseCommaList(text)
-    .map((item) => Number(item))
-    .filter((item) => Number.isInteger(item) && item > 0);
-  return values.length > 0
-    ? { mode: 'values', values }
-    : { ...DEFAULT_SECONDS };
-};
-
-const formatSeconds = (seconds) => {
-  if (!seconds) return '5-15';
-  if (seconds.mode === 'values') return (seconds.values || []).join(',');
-  return `${seconds.min || 5}-${seconds.max || 15}`;
-};
-
 const ruleToDraft = (rule) => ({
   id: rule.id || '',
   scope: rule.scope === 'model' ? 'model' : 'channel',
   channels: Array.isArray(rule.channels) ? rule.channels : [],
   model: rule.model || '',
   enabled: rule.enabled !== false,
-  useDefaults: false,
-  secondsText: formatSeconds(rule.seconds),
-  resolutionsText: (rule.resolutions || DEFAULT_RESOLUTIONS).join(','),
-  aspectRatiosText: (rule.aspect_ratios || DEFAULT_ASPECT_RATIOS).join(','),
 });
-
-const isDefaultRule = (rule) =>
-  formatSeconds(rule.seconds) === '5-15' &&
-  JSON.stringify(rule.resolutions || []) === JSON.stringify(DEFAULT_RESOLUTIONS) &&
-  JSON.stringify(rule.aspect_ratios || []) ===
-    JSON.stringify(DEFAULT_ASPECT_RATIOS);
 
 const scopeLabel = (rule, t) => {
   if (rule.scope === 'channel') {
@@ -204,9 +164,7 @@ export default function SettingsTaskValidation({ options, refresh }) {
   };
 
   const openEdit = (rule) => {
-    const next = ruleToDraft(rule);
-    next.useDefaults = isDefaultRule(rule);
-    setDraft(next);
+    setDraft(ruleToDraft(rule));
     setVisible(true);
   };
 
@@ -221,21 +179,16 @@ export default function SettingsTaskValidation({ options, refresh }) {
     }
 
     const rule = {
-      id: draft.id || `rule-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id:
+        draft.id ||
+        `rule-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       scope: draft.scope,
-      channels: (draft.channels || []).map((id) => Number(id)).filter((id) => id > 0),
+      channels: (draft.channels || [])
+        .map((id) => Number(id))
+        .filter((id) => id > 0),
       model: draft.scope === 'model' ? draft.model.trim() : '',
       enabled: Boolean(draft.enabled),
-      required: DEFAULT_REQUIRED,
-      seconds: draft.useDefaults
-        ? { ...DEFAULT_SECONDS }
-        : parseSeconds(draft.secondsText),
-      resolutions: draft.useDefaults
-        ? [...DEFAULT_RESOLUTIONS]
-        : parseCommaList(draft.resolutionsText),
-      aspect_ratios: draft.useDefaults
-        ? [...DEFAULT_ASPECT_RATIOS]
-        : parseCommaList(draft.aspectRatiosText),
+      required: REQUIRED_FIELDS.filter((field) => field !== 'model'),
     };
 
     const nextRules = draft.id
@@ -294,19 +247,19 @@ export default function SettingsTaskValidation({ options, refresh }) {
       ),
     },
     {
-      title: t('秒数'),
-      dataIndex: 'seconds',
-      render: (_, rule) => formatSeconds(rule.seconds),
-    },
-    {
-      title: t('分辨率'),
-      dataIndex: 'resolutions',
-      render: (_, rule) => (rule.resolutions || []).join('、') || '-',
-    },
-    {
-      title: t('比例'),
-      dataIndex: 'aspect_ratios',
-      render: (_, rule) => (rule.aspect_ratios || []).join('、') || '-',
+      title: t('校验内容'),
+      dataIndex: 'rules',
+      render: () => (
+        <div className='text-xs text-gray-600 leading-5'>
+          <div>
+            {t('必填：model、seconds、resolution、prompt、aspect_ratio')}
+          </div>
+          <div>{t('seconds：大于等于 1 的整数')}</div>
+          <div>{t('resolution：{{resolutions}}', { resolutions: RESOLUTIONS.join('、') })}</div>
+          <div>{t('aspect_ratio：必须是 x:x 格式')}</div>
+          <div>{t('images/audios/videos：非必填，传了必须是数组')}</div>
+        </div>
+      ),
     },
     {
       title: t('操作'),
@@ -334,7 +287,9 @@ export default function SettingsTaskValidation({ options, refresh }) {
     <div>
       <div className='flex items-start justify-between gap-4 mb-4'>
         <div>
-          <div className='font-medium text-gray-800'>{t('视频任务参数强校验')}</div>
+          <div className='font-medium text-gray-800'>
+            {t('视频任务参数强校验')}
+          </div>
           <div className='text-xs text-gray-500 mt-1'>
             {t(
               '只有添加了规则的模型或渠道才强制校验；未添加的模型保持原样。优先级：渠道+模型 > 整个渠道 > 模型全局。',
@@ -408,55 +363,14 @@ export default function SettingsTaskValidation({ options, refresh }) {
           </div>
         ) : null}
 
-        <div className='flex items-center justify-between mb-3'>
-          <div>
-            <div className='text-sm text-gray-700'>{t('使用默认规则')}</div>
-            <div className='text-xs text-gray-500 mt-1'>
-              {t('默认要求 model、seconds、resolution、prompt、aspect_ratio，秒数 5–15 秒。')}
-            </div>
-          </div>
-          <Switch
-            checked={draft.useDefaults}
-            onChange={(checked) =>
-              setDraft((prev) => ({ ...prev, useDefaults: checked }))
-            }
-          />
+        <div className='text-xs text-gray-600 leading-6 p-3 rounded bg-gray-50'>
+          <div>{t('必填参数：model、seconds、resolution、prompt、aspect_ratio')}</div>
+          <div>{t('seconds：必须是大于等于 1 的整数，不能是小数或负数')}</div>
+          <div>{t('resolution：只允许 480p、720p、768p、1080p、2k、4k')}</div>
+          <div>{t('aspect_ratio：必须是 x:x 格式，例如 16:9、9:16')}</div>
+          <div>{t('prompt：只检查字段存在，不校验内容')}</div>
+          <div>{t('images/audios/videos：非必填，传了必须是数组')}</div>
         </div>
-
-        {!draft.useDefaults ? (
-          <Row gutter={12}>
-            <Col span={8}>
-              <div className='mb-1 text-sm text-gray-700'>{t('秒数')}</div>
-              <Input
-                value={draft.secondsText}
-                placeholder='5-15 或 5,10,15'
-                onChange={(value) =>
-                  setDraft((prev) => ({ ...prev, secondsText: value }))
-                }
-              />
-            </Col>
-            <Col span={8}>
-              <div className='mb-1 text-sm text-gray-700'>{t('分辨率')}</div>
-              <Input
-                value={draft.resolutionsText}
-                placeholder='480p,720p,768p'
-                onChange={(value) =>
-                  setDraft((prev) => ({ ...prev, resolutionsText: value }))
-                }
-              />
-            </Col>
-            <Col span={8}>
-              <div className='mb-1 text-sm text-gray-700'>{t('比例')}</div>
-              <Input
-                value={draft.aspectRatiosText}
-                placeholder='16:9,9:16'
-                onChange={(value) =>
-                  setDraft((prev) => ({ ...prev, aspectRatiosText: value }))
-                }
-              />
-            </Col>
-          </Row>
-        ) : null}
       </Modal>
     </div>
   );

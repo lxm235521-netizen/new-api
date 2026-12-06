@@ -51,11 +51,25 @@ func TestValidateTaskRequestParameters(t *testing.T) {
 		require.ErrorContains(t, err, "duration=1")
 	})
 
-	t.Run("seconds out of range", func(t *testing.T) {
+	t.Run("seconds must be positive integer", func(t *testing.T) {
 		err := ValidateTaskRequestParameters(newContext(common.TaskSubmitReq{
-			Model: "m", Prompt: "p", Resolution: "768p", AspectRatio: "16:9", Seconds: "1",
+			Model: "m", Prompt: "p", Resolution: "768p", AspectRatio: "16:9", Seconds: "0",
 		}), info, "m")
-		require.ErrorContains(t, err, "5–15")
+		require.ErrorContains(t, err, "大于等于 1 的整数")
+	})
+
+	t.Run("seconds decimal rejected", func(t *testing.T) {
+		err := ValidateTaskRequestParameters(newContext(common.TaskSubmitReq{
+			Model: "m", Prompt: "p", Resolution: "768p", AspectRatio: "16:9", Seconds: "10.5",
+		}), info, "m")
+		require.ErrorContains(t, err, "整数")
+	})
+
+	t.Run("invalid aspect ratio", func(t *testing.T) {
+		err := ValidateTaskRequestParameters(newContext(common.TaskSubmitReq{
+			Model: "m", Prompt: "p", Resolution: "768p", AspectRatio: "1920x1080", Seconds: "10",
+		}), info, "m")
+		require.ErrorContains(t, err, "x:x")
 	})
 
 	t.Run("invalid resolution", func(t *testing.T) {

@@ -697,6 +697,14 @@ type TaskSubmitReq struct {
 	// InputReference / Metadata 仅用于解析，不参与上游请求体拼装
 	InputReference string                 `json:"input_reference,omitempty"`
 	Metadata       map[string]interface{} `json:"metadata,omitempty"`
+
+	// promptPresent 区分“没传 prompt”和“传了空 prompt”。
+	// 强校验只要求参数名存在，不校验 prompt 内容。
+	promptPresent bool
+}
+
+func (t *TaskSubmitReq) HasPrompt() bool {
+	return t.promptPresent || strings.TrimSpace(t.Prompt) != ""
 }
 
 // 提交即完成的同步任务（图片生成）通过这两个 key 把结果回传给控制器：
@@ -720,6 +728,10 @@ func (t *TaskSubmitReq) UnmarshalJSON(data []byte) error {
 		Metadata json.RawMessage `json:"metadata,omitempty"`
 		Duration json.RawMessage `json:"duration,omitempty"`
 		Seconds  json.RawMessage `json:"seconds,omitempty"`
+		Prompt   json.RawMessage `json:"prompt,omitempty"`
+		Images   json.RawMessage `json:"images,omitempty"`
+		Audios   json.RawMessage `json:"audios,omitempty"`
+		Videos   json.RawMessage `json:"videos,omitempty"`
 		*Alias
 	}{
 		Alias: (*Alias)(t),
@@ -727,6 +739,36 @@ func (t *TaskSubmitReq) UnmarshalJSON(data []byte) error {
 
 	if err := common.Unmarshal(data, &aux); err != nil {
 		return err
+	}
+
+	if len(aux.Prompt) > 0 {
+		t.promptPresent = true
+		var prompt string
+		if err := common.Unmarshal(aux.Prompt, &prompt); err != nil {
+			return fmt.Errorf("参数 prompt 必须是字符串")
+		}
+		t.Prompt = prompt
+	}
+	if len(aux.Images) > 0 {
+		images, err := parseTaskStringArray(aux.Images, "images")
+		if err != nil {
+			return err
+		}
+		t.Images = images
+	}
+	if len(aux.Audios) > 0 {
+		audios, err := parseTaskStringArray(aux.Audios, "audios")
+		if err != nil {
+			return err
+		}
+		t.Audios = audios
+	}
+	if len(aux.Videos) > 0 {
+		videos, err := parseTaskStringArray(aux.Videos, "videos")
+		if err != nil {
+			return err
+		}
+		t.Videos = videos
 	}
 
 	if len(aux.Seconds) > 0 {
@@ -764,6 +806,20 @@ func (t *TaskSubmitReq) UnmarshalJSON(data []byte) error {
 	}
 
 	return nil
+}
+
+// parseTaskStringArray validates the optional reference arrays. A missing/null
+// array is allowed; any non-array value returns a precise Chinese error.
+func parseTaskStringArray(raw json.RawMessage, field string) ([]string, error) {
+	text := strings.TrimSpace(string(raw))
+	if text == "" || text == "null" {
+		return nil, nil
+	}
+	var values []string
+	if err := common.Unmarshal(raw, &values); err != nil {
+		return nil, fmt.Errorf("参数 %s 必须是字符串数组", field)
+	}
+	return values, nil
 }
 
 // parseTaskSecondsValue accepts both the documented string form ("10") and the
