@@ -38,6 +38,13 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 		return types.NewError(err, types.ErrorCodeChannelModelMappedError, types.ErrOptionWithSkipRetry())
 	}
 
+	// Clamp image count to 1: prevent int64 overflow in quota calculation
+	// (a client could send n=3e18, overflowing price*n and corrupting balances).
+	if request.N != nil {
+		one := uint(1)
+		request.N = &one
+	}
+
 	adaptor := GetAdaptor(info.ApiType)
 	if adaptor == nil {
 		return types.NewError(fmt.Errorf("invalid api type: %d", info.ApiType), types.ErrorCodeInvalidApiType, types.ErrOptionWithSkipRetry())
