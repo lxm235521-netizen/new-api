@@ -306,6 +306,10 @@ func InitResources() error {
 		return err
 	}
 
+	// 使用日志正文留存：启动异步写入队列与过期清理任务
+	service.StartLogPayloadWriter()
+	service.StartLogPayloadPurgeTask()
+
 	// Initialize Redis
 	err = common.InitRedisClient()
 	if err != nil {

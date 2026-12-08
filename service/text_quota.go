@@ -458,6 +458,14 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	if tieredBillingApplied {
 		InjectTieredBillingInfo(other, relayInfo, tieredResult)
 	}
+	if usage != nil && usage.CompletionTokenDetails.ReasoningTokens > 0 {
+		// 把思考 token 单独记一笔，便于从日志判断"输出 token 里有多少是思考"，
+		// 这是排查"有输出 token 却没有推理回复/正文"的关键线索。
+		other["reasoning_tokens"] = usage.CompletionTokenDetails.ReasoningTokens
+	}
+
+	// 使用日志正文留存：把本次请求的输入与回复正文入队（未命中白名单时是空操作）。
+	FinalizeLogPayload(ctx, relayInfo, usage)
 
 	model.RecordConsumeLog(ctx, relayInfo.UserId, model.RecordConsumeLogParams{
 		ChannelId:        relayInfo.ChannelId,

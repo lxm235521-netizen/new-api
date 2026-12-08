@@ -9,6 +9,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
+	log_payload_setting "github.com/QuantumNous/new-api/setting/log_payload_setting"
 	"github.com/QuantumNous/new-api/types"
 
 	"github.com/gin-gonic/gin"
@@ -53,6 +54,8 @@ type Log struct {
 	RequestId         string `json:"request_id,omitempty" gorm:"type:varchar(64);index:idx_logs_request_id;default:''"`
 	UpstreamRequestId string `json:"upstream_request_id,omitempty" gorm:"type:varchar(128);index:idx_logs_upstream_request_id;default:''"`
 	Other             string `json:"other"`
+	// HasPayload 表示该请求是否留存了正文，由列表查询时批量回填，不落库。
+	HasPayload bool `json:"has_payload" gorm:"-"`
 }
 
 // don't use iota, avoid change log type value
@@ -69,6 +72,11 @@ const (
 func formatUserLogs(logs []*Log, startIdx int) {
 	for i := range logs {
 		logs[i].ChannelName = ""
+		// 正文可见性按模型策略收敛：未配置为"用户可见"的模型，
+		// 普通用户连"有正文"这个事实都不应看到。
+		if logs[i].HasPayload && !log_payload_setting.UserCanSeeOutputByModel(logs[i].ModelName) {
+			logs[i].HasPayload = false
+		}
 		var otherMap map[string]interface{}
 		otherMap, _ = common.StrToMap(logs[i].Other)
 		if otherMap != nil {
@@ -86,8 +94,39 @@ func formatUserLogs(logs []*Log, startIdx int) {
 	}
 }
 
+// markLogPayloadAvailability 批量回填"该请求是否留存了正文"。
+// 一次 IN 查询（request_id 上有索引）代替往每条日志里写标记，
+// 对所有日志类型（消费/错误/任务）统一生效。
+func markLogPayloadAvailability(logs []*Log) {
+	if len(logs) == 0 {
+		return
+	}
+	requestIds := make([]string, 0, len(logs))
+	for _, log := range logs {
+		if log.RequestId != "" {
+			requestIds = append(requestIds, log.RequestId)
+		}
+	}
+	if len(requestIds) == 0 {
+		return
+	}
+	found, err := GetLogPayloadRequestIds(requestIds)
+	if err != nil {
+		return
+	}
+	for _, log := range logs {
+		if log.RequestId == "" {
+			continue
+		}
+		if _, ok := found[log.RequestId]; ok {
+			log.HasPayload = true
+		}
+	}
+}
+
 func GetLogByTokenId(tokenId int) (logs []*Log, err error) {
 	err = LOG_DB.Model(&Log{}).Where("token_id = ?", tokenId).Order("id desc").Limit(common.MaxRecentItems).Find(&logs).Error
+	markLogPayloadAvailability(logs)
 	formatUserLogs(logs, 0)
 	return logs, err
 }
@@ -346,6 +385,7 @@ func GetAllLogs(logType int, startTimestamp int64, endTimestamp int64, modelName
 	if err != nil {
 		return nil, 0, err
 	}
+	markLogPayloadAvailability(logs)
 
 	channelIds := types.NewSet[int]()
 	for _, log := range logs {
@@ -432,6 +472,7 @@ func GetUserLogs(userId int, logType int, startTimestamp int64, endTimestamp int
 		return nil, 0, errors.New("查询日志失败")
 	}
 
+	markLogPayloadAvailability(logs)
 	formatUserLogs(logs, startIdx)
 	return logs, total, err
 }

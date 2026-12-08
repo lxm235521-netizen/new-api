@@ -13,6 +13,11 @@ func BodyStorageCleanup() gin.HandlerFunc {
 		// 处理请求
 		c.Next()
 
+		// 请求结束：兜底把未提交的正文留存入队。
+		// 走到计费日志的请求已在 PostTextConsumeQuota 里提交过，
+		// 这里只会接管报错、中断、音频/WS 等没有计费日志的路径。
+		service.FinalizeLogPayloadOnRequestEnd(c)
+
 		// 请求结束后清理存储
 		common.CleanupBodyStorage(c)
 

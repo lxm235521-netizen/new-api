@@ -344,6 +344,12 @@ func SetApiRouter(router *gin.Engine) {
 		logRoute.GET("/self", middleware.UserAuth(), controller.GetUserLogs)
 		logRoute.GET("/self/search", middleware.UserAuth(), middleware.SearchRateLimit(), controller.SearchUserLogs)
 
+		// 使用日志正文留存：按 request_id 查看 / 容量统计 / 手动清理。
+		// 注意这里是敏感数据出口：只读接口挂限流，统计与清理只给 root。
+		logRoute.GET("/payload", middleware.UserAuth(), middleware.CriticalRateLimit(), controller.GetLogPayload)
+		logRoute.GET("/payload/stats", middleware.RootAuth(), controller.GetLogPayloadStats)
+		logRoute.DELETE("/payload", middleware.RootAuth(), controller.DeleteLogPayload)
+
 		dataRoute := apiRouter.Group("/data")
 		dataRoute.GET("/", middleware.AdminAuth(), controller.GetAllQuotaDates)
 		dataRoute.GET("/users", middleware.AdminAuth(), controller.GetQuotaDatesByUser)

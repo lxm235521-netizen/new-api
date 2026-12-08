@@ -7,6 +7,10 @@ type ChannelSettings struct {
 	PassThroughBodyEnabled bool   `json:"pass_through_body_enabled,omitempty"`
 	SystemPrompt           string `json:"system_prompt,omitempty"`
 	SystemPromptOverride   bool   `json:"system_prompt_override,omitempty"`
+	// StripGeminiThoughts 在 Gemini 原生响应透传时丢弃 thought=true 的 part。
+	// 部分第三方 Gemini 兼容上游即使请求 includeThoughts=false 也会返回思考摘要，
+	// 客户端若直接拼接所有 text part 就会把摘要当成正文显示。默认关闭。
+	StripGeminiThoughts bool `json:"strip_gemini_thoughts,omitempty"`
 }
 
 type VertexKeyType string

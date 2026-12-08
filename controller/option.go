@@ -9,8 +9,10 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/console_setting"
+	log_payload_setting "github.com/QuantumNous/new-api/setting/log_payload_setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/QuantumNous/new-api/setting/system_setting"
@@ -332,6 +334,13 @@ func UpdateOption(c *gin.Context) {
 			return
 		}
 	}
+	if err := validateLogPayloadOption(option.Key, option.Value.(string)); err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"success": false,
+			"message": err.Error(),
+		})
+		return
+	}
 	err = model.UpdateOption(option.Key, option.Value.(string))
 	if err != nil {
 		common.ApiError(c, err)
@@ -342,8 +351,60 @@ func UpdateOption(c *gin.Context) {
 		model.RecordLog(c.GetInt("id"), model.LogTypeManage,
 			fmt.Sprintf("更新请求审计设置 %s = %s", option.Key, option.Value.(string)))
 	}
+	// 正文留存设置决定"留谁的对话内容"，同样属于敏感操作。
+	if strings.HasPrefix(option.Key, "log_payload_setting.") {
+		model.RecordLog(c.GetInt("id"), model.LogTypeManage,
+			fmt.Sprintf("更新日志正文留存设置 %s = %s", option.Key, option.Value.(string)))
+		// 保留期改小后立即清理一次，不必等到下一个整点。
+		if option.Key == "log_payload_setting.retention_hours" {
+			service.TriggerLogPayloadPurgeAsync()
+		}
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
 	})
+}
+
+// validateLogPayloadOption 校验"使用日志正文留存"的设置项。
+// 保留期、单条上限、预算这些值直接影响磁盘占用，必须在写入前拦住非法值，
+// 避免一次误操作把库写满。
+func validateLogPayloadOption(key string, value string) error {
+	trimmed := strings.TrimSpace(value)
+	switch key {
+	case "log_payload_setting.mode":
+		switch strings.ToLower(trimmed) {
+		case log_payload_setting.ModeOff,
+			log_payload_setting.ModeAlways,
+			log_payload_setting.ModeAnomaly,
+			log_payload_setting.ModeSample:
+			return nil
+		}
+		return fmt.Errorf("mode 必须是 off / always / anomaly / sample")
+	case "log_payload_setting.retention_hours":
+		hours, err := strconv.Atoi(trimmed)
+		if err != nil {
+			return fmt.Errorf("retention_hours 必须是整数")
+		}
+		// 最小 1 小时，最大 1 年。不允许 0 或负数（那等于永不清理）。
+		if hours < 1 || hours > 8760 {
+			return fmt.Errorf("retention_hours 必须在 1-8760 之间")
+		}
+	case "log_payload_setting.sample_percent":
+		percent, err := strconv.Atoi(trimmed)
+		if err != nil || percent < 1 || percent > 100 {
+			return fmt.Errorf("sample_percent 必须是 1-100 的整数")
+		}
+	case "log_payload_setting.max_total_mb":
+		megabytes, err := strconv.ParseInt(trimmed, 10, 64)
+		if err != nil || megabytes < 64 || megabytes > 1048576 {
+			return fmt.Errorf("max_total_mb 必须在 64-1048576 之间")
+		}
+	case "log_payload_setting.max_input_bytes", "log_payload_setting.max_output_bytes":
+		size, err := strconv.Atoi(trimmed)
+		if err != nil || size < 1024 || size > 4*1024*1024 {
+			return fmt.Errorf("%s 必须在 1024-4194304 之间", strings.TrimPrefix(key, "log_payload_setting."))
+		}
+	}
+	return nil
 }

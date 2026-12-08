@@ -235,7 +235,7 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 			ticker.Reset(streamingTimeout)
 			data := scanner.Text()
 			logger.LogDebug(c, "stream scanner data: %s", data)
-			if service.PromptAuditEnabled() {
+			if service.RequestCaptureEnabled() {
 				service.AuditPrompt(c, info, service.PromptAuditDirectionOutputChunk, []byte(data))
 			}
 

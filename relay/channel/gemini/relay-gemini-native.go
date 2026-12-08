@@ -43,6 +43,12 @@ func GeminiTextGenerationHandler(c *gin.Context, info *relaycommon.RelayInfo, re
 	// 计算使用量（基于 UsageMetadata）
 	usage := buildUsageFromGeminiMetadata(geminiResponse.UsageMetadata, info.GetEstimatePromptTokens())
 
+	// 渠道开启 strip_gemini_thoughts 时，丢弃思考摘要后再原样下发。
+	// 注意：审计/正文留存读的是上面未过滤的 responseBody，不受影响。
+	if info != nil && info.ChannelSetting.StripGeminiThoughts {
+		responseBody = stripThoughtParts(responseBody)
+	}
+
 	service.IOCopyBytesGracefully(c, resp, responseBody)
 
 	return &usage, nil
@@ -82,7 +88,14 @@ func NativeGeminiEmbeddingHandler(c *gin.Context, resp *http.Response, info *rel
 func GeminiTextGenerationStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.NewAPIError) {
 	helper.SetEventStreamHeaders(c)
 
+	// 渠道开启 strip_gemini_thoughts 时，逐片丢弃 thought=true 的 part。
+	// 只影响下发给客户端的内容，不影响用量统计与正文留存。
+	stripThoughts := info != nil && info.ChannelSetting.StripGeminiThoughts
+
 	return geminiStreamHandler(c, info, resp, func(data string, geminiResponse *dto.GeminiChatResponse) bool {
+		if stripThoughts {
+			data = stripThoughtPartsString(data)
+		}
 		err := helper.StringData(c, data)
 		if err != nil {
 			logger.LogError(c, "failed to write stream data: "+err.Error())

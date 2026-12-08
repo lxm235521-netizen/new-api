@@ -35,6 +35,7 @@ import {
   Server,
   Activity,
   ShieldCheck,
+  FileText,
 } from 'lucide-react';
 
 import SystemSetting from '../../components/settings/SystemSetting';
@@ -51,6 +52,7 @@ import PaymentSetting from '../../components/settings/PaymentSetting';
 import ModelDeploymentSetting from '../../components/settings/ModelDeploymentSetting';
 import PerformanceSetting from '../../components/settings/PerformanceSetting';
 import PromptAuditSetting from '../../components/settings/PromptAuditSetting';
+import LogPayloadSetting from '../../components/settings/LogPayloadSetting';
 
 const Setting = () => {
   const { t } = useTranslation();
@@ -169,6 +171,16 @@ const Setting = () => {
       ),
       content: <PromptAuditSetting />,
       itemKey: 'prompt-audit',
+    });
+    panes.push({
+      tab: (
+        <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+          <FileText size={18} />
+          {t('日志正文')}
+        </span>
+      ),
+      content: <LogPayloadSetting />,
+      itemKey: 'log-payload',
     });
     panes.push({
       tab: (

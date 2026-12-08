@@ -20,6 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
 import React from 'react';
 import {
   Avatar,
+  Button,
   Space,
   Tag,
   Tooltip,
@@ -36,7 +37,7 @@ import {
   renderTieredModelPriceSimple,
 } from '../../../helpers';
 import { IconHelpCircle } from '@douyinfe/semi-icons';
-import { CircleAlert, Route, Sparkles } from 'lucide-react';
+import { CircleAlert, FileText, Route, Sparkles } from 'lucide-react';
 
 const colors = [
   'amber',
@@ -144,10 +145,7 @@ function renderType(type, t) {
 
 function buildStreamStatusTooltip(ss, t) {
   if (!ss) return null;
-  const lines = [
-    t('流状态') + '：' + t('异常'),
-    (ss.end_reason || 'unknown'),
-  ];
+  const lines = [t('流状态') + '：' + t('异常'), ss.end_reason || 'unknown'];
   if (ss.error_count > 0) {
     lines.push(`${t('软错误')}: ${ss.error_count}`);
   }
@@ -185,11 +183,7 @@ function renderIsStream(bool, t, streamStatus) {
                 userSelect: 'none',
               }}
             >
-              <CircleAlert
-                size={14}
-                strokeWidth={2.5}
-                color='currentColor'
-              />
+              <CircleAlert size={14} strokeWidth={2.5} color='currentColor' />
             </span>
           </Tooltip>
         )}
@@ -462,7 +456,11 @@ function getUsageLogDetailSummary(record, text, billingDisplayMode, t) {
     };
   }
 
-  const summaryOpts = { ...other, displayMode: billingDisplayMode, outputMode: 'segments' };
+  const summaryOpts = {
+    ...other,
+    displayMode: billingDisplayMode,
+    outputMode: 'segments',
+  };
 
   if (other?.billing_mode === 'tiered_expr') {
     return { segments: renderTieredModelPriceSimple(summaryOpts) };
@@ -481,6 +479,7 @@ export const getLogsColumns = ({
   copyText,
   showUserInfoFunc,
   openChannelAffinityUsageCacheModal,
+  openLogPayloadModal,
   isAdminUser,
   billingDisplayMode = 'price',
 }) => {
@@ -902,8 +901,9 @@ export const getLogsColumns = ({
           t,
         );
 
+        let summaryNode = null;
         if (!detailSummary) {
-          return (
+          summaryNode = (
             <Typography.Paragraph
               ellipsis={{
                 rows: 2,
@@ -917,9 +917,41 @@ export const getLogsColumns = ({
               {text}
             </Typography.Paragraph>
           );
+        } else {
+          summaryNode = renderCompactDetailSummary(detailSummary.segments);
         }
 
-        return renderCompactDetailSummary(detailSummary.segments);
+        if (!record.has_payload) {
+          return summaryNode;
+        }
+
+        return (
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'flex-start',
+              gap: 2,
+              minWidth: 0,
+              maxWidth: 200,
+            }}
+          >
+            {summaryNode}
+            <Button
+              size='small'
+              theme='borderless'
+              type='primary'
+              icon={<FileText size={13} />}
+              style={{ padding: '0 4px', height: 22, fontSize: 12 }}
+              onClick={(event) => {
+                event.stopPropagation();
+                openLogPayloadModal?.(record);
+              }}
+            >
+              {t('查看正文')}
+            </Button>
+          </div>
+        );
       },
     },
   ];

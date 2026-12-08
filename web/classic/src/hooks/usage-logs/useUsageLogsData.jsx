@@ -195,6 +195,12 @@ export const useLogsData = () => {
   const [showParamOverrideModal, setShowParamOverrideModal] = useState(false);
   const [paramOverrideTarget, setParamOverrideTarget] = useState(null);
 
+  // 正文（请求输入 / 回复正文）弹窗状态
+  const [showLogPayloadModal, setShowLogPayloadModal] = useState(false);
+  const [logPayloadTarget, setLogPayloadTarget] = useState(null);
+  const [logPayloadData, setLogPayloadData] = useState(null);
+  const [logPayloadLoading, setLogPayloadLoading] = useState(false);
+
   // Initialize default column visibility
   const initDefaultColumns = () => {
     const defaults = getDefaultColumnVisibility();
@@ -373,6 +379,39 @@ export const useLogsData = () => {
       requestPath: other?.request_path || '',
     });
     setShowParamOverrideModal(true);
+  };
+
+  // 打开"请求与回复正文"弹窗。正文按 request_id 懒加载，
+  // 避免在列表查询里携带大字段。
+  const openLogPayloadModal = async (log) => {
+    if (!log?.request_id) {
+      showError(t('该日志没有 Request ID，无法定位正文'));
+      return;
+    }
+    setLogPayloadTarget({
+      requestId: log.request_id,
+      modelName: log.model_name || '',
+      createdAt: log.timestamp2string || '',
+      isStream: Boolean(log.is_stream),
+    });
+    setLogPayloadData(null);
+    setShowLogPayloadModal(true);
+    setLogPayloadLoading(true);
+    try {
+      const res = await API.get(
+        `/api/log/payload?request_id=${encodeURIComponent(log.request_id)}`,
+      );
+      const { success, message, data } = res.data;
+      if (success) {
+        setLogPayloadData(data);
+      } else {
+        showError(message || t('获取正文失败'));
+      }
+    } catch (error) {
+      showError(t('获取正文失败'));
+    } finally {
+      setLogPayloadLoading(false);
+    }
   };
 
   // Format logs data
@@ -916,6 +955,14 @@ export const useLogsData = () => {
     showParamOverrideModal,
     setShowParamOverrideModal,
     paramOverrideTarget,
+
+    // 正文弹窗
+    showLogPayloadModal,
+    setShowLogPayloadModal,
+    logPayloadTarget,
+    logPayloadData,
+    logPayloadLoading,
+    openLogPayloadModal,
 
     // Functions
     loadLogs,

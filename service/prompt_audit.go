@@ -208,8 +208,15 @@ func (cfg promptAuditConfig) matchModel(models ...string) bool {
 // 未启用、未命中过滤条件或正文为空时直接返回；info 允许为 nil，
 // 此时身份信息退化为从 gin.Context 中读取。
 func AuditPrompt(c *gin.Context, info *relaycommon.RelayInfo, direction string, payload []byte) {
+	if len(payload) == 0 {
+		return
+	}
+	// 先把正文喂给"使用日志正文留存"采集器（未命中白名单时零开销），
+	// 再走原有的 JSONL 文件审计，两者互不影响。
+	capturePromptPayload(c, info, direction, payload)
+
 	cfg := getPromptAuditConfig()
-	if !cfg.enabled || len(payload) == 0 {
+	if !cfg.enabled {
 		return
 	}
 	if cfg.skipOutput && direction != PromptAuditDirectionInput {
@@ -299,7 +306,7 @@ func AuditPrompt(c *gin.Context, info *relaycommon.RelayInfo, direction string, 
 // AuditRequestBodyStorage 用于透传（passthrough）路径：此时上游请求体就是客户端原始
 // 请求体，直接从这里读取。仅在审计启用时才读取 body，未启用的部署不产生额外内存拷贝。
 func AuditRequestBodyStorage(c *gin.Context, info *relaycommon.RelayInfo, storage common.BodyStorage) {
-	if storage == nil || !PromptAuditEnabled() {
+	if storage == nil || !RequestCaptureEnabled() {
 		return
 	}
 	payload, err := storage.Bytes()

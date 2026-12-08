@@ -41,6 +41,7 @@ const LogsTable = (logsData) => {
     copyText,
     showUserInfoFunc,
     openChannelAffinityUsageCacheModal,
+    openLogPayloadModal,
     hasExpandableRows,
     isAdminUser,
     billingDisplayMode,
@@ -56,6 +57,7 @@ const LogsTable = (logsData) => {
       copyText,
       showUserInfoFunc,
       openChannelAffinityUsageCacheModal,
+      openLogPayloadModal,
       isAdminUser,
       billingDisplayMode,
     });
@@ -65,6 +67,7 @@ const LogsTable = (logsData) => {
     copyText,
     showUserInfoFunc,
     openChannelAffinityUsageCacheModal,
+    openLogPayloadModal,
     isAdminUser,
     billingDisplayMode,
   ]);
