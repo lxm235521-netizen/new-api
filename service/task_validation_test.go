@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/setting/config"
@@ -138,6 +139,30 @@ func TestBuildTaskRequestCurlRedactsSecrets(t *testing.T) {
 	require.Contains(t, curl, "Authorization: Bearer sk-***")
 	require.NotContains(t, curl, "sk-secret-1234567890123456")
 	require.Contains(t, curl, `"seconds":"10"`)
+}
+
+func TestSanitizeTaskRequestBodyReplacesMediaBase64(t *testing.T) {
+	rawBase64 := strings.Repeat("aGVsbG8=", 80)
+	body := `{
+		"images":["data:image/png;base64,` + rawBase64 + `"],
+		"videos":["data:video/mp4;base64,` + rawBase64 + `"],
+		"audios":["` + rawBase64 + `"],
+		"messages":[{"role":"user","content":[{"type":"image_url","image_url":{"url":"data:image/png;base64,` + rawBase64 + `"}}]}],
+		"b64_json":"` + rawBase64 + `"
+	}`
+	sanitized, _ := sanitizeTaskRequestBody([]byte(body), "application/json")
+	text := string(sanitized)
+	require.NotContains(t, text, rawBase64)
+	require.Contains(t, text, "data:omitted")
+	require.Contains(t, text, "[base64 omitted]")
+}
+
+func TestSanitizeTaskRequestBodyTruncatesAtValidUTF8(t *testing.T) {
+	body := `{"prompt":"` + strings.Repeat("测试视频参数", 4000) + `"}`
+	sanitized, truncated := sanitizeTaskRequestBody([]byte(body), "application/json")
+	require.True(t, truncated)
+	require.LessOrEqual(t, len(sanitized), maxTaskRequestCurlBody)
+	require.True(t, utf8.Valid(sanitized))
 }
 
 func mustParseURL(t *testing.T, raw string) *url.URL {
